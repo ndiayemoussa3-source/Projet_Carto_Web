@@ -6,6 +6,8 @@
         <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="theme-color" content="#2c3e50">
+        <link rel="manifest" href="manifest.json">
         <link rel="stylesheet" href="css/leaflet.css">
         <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
         <link rel="stylesheet" href="css/L.Control.Locate.min.css">
@@ -16,7 +18,7 @@
         <link rel="stylesheet" href="css/leaflet.photon.css">
         <link rel="stylesheet" href="css/leaflet-measure.css">
         <style>
-        body { margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+        body { margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; overscroll-behavior: none; }
         
         /* Navbar */
         #navbar { height: 55px; background-color: #2c3e50; color: white; display: flex; align-items: center; padding: 0 20px; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 2000; }
@@ -106,6 +108,7 @@
                     <li><a class="nav-btn" href="#" onclick="openAttributeQuery()"><i class="fas fa-table"></i> Requête attributaire</a></li>
                     <li><a class="nav-btn" href="#" onclick="downloadData()"><i class="fas fa-download"></i> Télécharger</a></li>
                     <li><a class="nav-btn" href="#" onclick="window.print()"><i class="fas fa-print"></i> Imprimer</a></li>
+                    <li id="install-app-btn" style="display:none;"><a class="nav-btn" href="#" onclick="installPWA()"><i class="fas fa-download"></i> Installer l'App</a></li>
                     <li><a class="nav-btn" href="#" onclick="map.fitBounds(bounds_group.getBounds())"><i class="fas fa-expand"></i> Vue initiale</a></li>
                 </ul>
             </div>
@@ -266,7 +269,16 @@
         var zoomControl = L.control.zoom({
             position: 'topright'
         }).addTo(map);
-        L.control.locate({locateOptions: {maxZoom: 19}, position: 'topright'}).addTo(map);
+        
+        // Configuration GPS avancée style Google Maps
+        L.control.locate({
+            locateOptions: {maxZoom: 19, enableHighAccuracy: true},
+            position: 'topright',
+            strings: { title: "Ma position" },
+            setView: 'untilPan', // Suit l'utilisateur jusqu'à ce qu'il bouge la carte
+            keepCurrentZoomLevel: true
+        }).addTo(map);
+
         var measureControl = new L.Control.Measure({
             position: 'topright',
             primaryLengthUnit: 'meters',
@@ -1265,6 +1277,35 @@
             // toggleSpatialQueryMode(); 
         });
 
+        // --- PWA & Service Worker Logic ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('Service Worker enregistré', reg))
+                    .catch(err => console.log('Erreur Service Worker', err));
+            });
+        }
+
+        let deferredPrompt;
+        const installBtn = document.getElementById('install-app-btn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBtn.style.display = 'block';
+        });
+
+        function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        installBtn.style.display = 'none';
+                    }
+                    deferredPrompt = null;
+                });
+            }
+        }
         </script>
     </body>
 </html>
